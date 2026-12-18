@@ -32,7 +32,16 @@ step() { echo ""; echo "=== $* ==="; }
 step "[1/5] 로컬 빌드"
 time npm run build
 
+# 다른 저장소 안에 있는 폴더(예: .claude/worktrees/ 아래 worktree)에서 빌드하면
+# Next가 바깥 lockfile 위치를 루트로 잡아 server.js가 하위 경로에 생긴다.
+# 그대로 --delete로 올리면 서버의 server.js가 지워져 앱이 뜨지 않는다.
+if [ ! -f .next/standalone/server.js ]; then
+  echo "❌ .next/standalone/server.js 가 없습니다. 저장소 밖 폴더(git worktree add --detach)에서 다시 빌드하세요." >&2
+  exit 1
+fi
+
 step "[2/5] standalone 전송"
+ssh "${SSH_OPTS[@]}" "$SERVER" "mkdir -p $REMOTE/.next/standalone"
 # Mac에서 빌드된 .node 네이티브 바이너리, 로컬 data/, .env.local 은 제외
 rsync -az --delete \
   -e "$RSYNC_SSH" \

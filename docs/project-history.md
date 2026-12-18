@@ -542,3 +542,23 @@ GS편의점 내일배송이 두 가지로 바뀌었다. 배송사가 딜리박�
 - 신규: `lib/orders/` 8개 파일, `gs-delivery/format.ts`·`paths.ts`·`cookie-sync.ts`, `naver/http.ts`, `components/dashboard/` 2개, `components/order-table/` 2개
 - 단위 테스트 65건 추가 (가공 함수 53건, 주문 그룹 계산 12건)
 - 참조가 없는 함수·훅·컴포넌트·타입 삭제, 린트 경고 0건
+
+---
+
+## 2026-12-18 — 운영 서버 arm64 이전 (#105)
+
+운영 서버를 x86_64 인스턴스에서 arm64 인스턴스로 옮겼다. 앱 코드는 바꾸지 않았고, 서버 준비와 배포 스크립트를 새 서버에서 처음 준비하는 순서에 맞췄다.
+
+### arm64에서 확인한 것
+- 로컬 Mac 빌드 결과물에 서버에서 `npm ci`로 받은 linux-arm64 `better-sqlite3` 바이너리를 복사하는 기존 방식이 그대로 동작한다
+- Playwright chromium은 arm64용 빌드가 설치되고, 앱과 같은 실행 옵션으로 headless 실행이 된다
+
+### 배포 스크립트
+- `deploy.sh`는 서버 준비만 맡는다. 서버 빌드와 PM2 시작을 빼서, 옛 서버가 도는 동안 새 서버가 server 모드로 같은 주문을 발송처리하는 일을 막았다.
+  Caddy 안내는 같은 서버의 다른 사이트 설정이 지워지지 않도록 파일 덮어쓰기 대신 블록 덧붙이기로 바꿨다
+- `deploy-fast.sh`는 빌드 뒤 `.next/standalone/server.js`가 없으면 전송 전에 멈춘다.
+  저장소 안 worktree에서 빌드하면 Next가 바깥 lockfile 위치를 루트로 잡아 standalone 경로가 한 단계 깊어지는데, 그 상태로 `--delete` 전송을 하면 서버의 `server.js`가 지워지기 때문이다
+- 첫 배포에서도 rsync가 실패하지 않도록 서버의 standalone 폴더를 먼저 만든다
+
+### 산출물
+- README 서버 배포 절에 새 서버 준비 순서 추가
