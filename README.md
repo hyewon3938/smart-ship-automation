@@ -194,16 +194,30 @@ npm test
 ## 서버 배포 (Oracle Cloud VM)
 
 ```bash
-# 최초 1회, 서버에서 실행 (Playwright 의존성·Caddy·PM2 설치 후 빌드와 앱 시작)
+# 최초 1회, 서버에서 저장소를 클론한 뒤 실행 (의존성·Playwright·Caddy·PM2 준비)
 npm run deploy:init
 
-# 이후 배포, 로컬에서 실행
+# 배포, 로컬에서 실행
 npm run deploy
 ```
 
-`npm run deploy`는 로컬에서 빌드한 standalone 결과물을 rsync로 서버에 올리고 PM2 앱을 다시 시작합니다. 접속 정보는 `.env.local`의 `DEPLOY_SSH_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE_PATH`에서 읽습니다.
+`npm run deploy`는 로컬에서 빌드한 standalone 결과물을 rsync로 서버에 올리고 PM2 앱을 다시 시작합니다. 접속 정보는 `.env.local`의 `DEPLOY_SSH_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_REMOTE_PATH`에서 읽습니다. 빌드는 메인 체크아웃이나 저장소 밖에 만든 worktree에서 해야 하고, `.claude/worktrees/` 아래 worktree에서 빌드하면 standalone 경로가 달라져 스크립트가 전송 전에 멈춥니다.
 
 서버 환경변수: `DEPLOY_MODE=server` 설정 시 `instrumentation.ts`에서 발송처리 폴링 자동 시작.
+
+### 새 서버 준비
+
+서버는 x86_64와 arm64 모두 쓸 수 있습니다. 로컬에서 만든 빌드에는 Mac용 네이티브 바이너리가 들어 있어서, 서버에서 `npm ci`로 받은 서버 아키텍처용 `better-sqlite3` 바이너리를 배포 때마다 standalone 폴더에 복사하도록 해뒀습니다.
+
+1. Node.js 20과 git을 설치하고 저장소를 클론합니다.
+2. `npm run deploy:init`으로 `npm ci`, Playwright chromium과 시스템 의존성, Caddy, PM2를 설치합니다. 이 스크립트는 앱을 빌드하거나 시작하지 않습니다.
+3. 서버 루트에 `.env.local`을 두고 권한을 600으로 맞춥니다.
+4. 다른 서버에서 옮겨 오는 경우 옛 서버의 PM2를 먼저 멈추고 `data/`의 DB와 `cookies.json`을 옮깁니다. 두 서버가 동시에 server 모드로 돌면 같은 주문을 함께 발송처리하므로, 옛 서버를 멈추기 전에는 새 서버에서 앱을 시작하지 않습니다.
+5. 로컬 `.env.local`의 `DEPLOY_SSH_HOST`를 새 서버로 바꾸고 `npm run deploy`를 실행합니다.
+6. `pm2 startup`이 출력하는 명령을 실행하고 `pm2 save`로 재부팅 뒤 자동 시작을 등록합니다.
+7. 저장소의 `Caddyfile` 블록을 서버의 `/etc/caddy/Caddyfile`에 덧붙이고 `caddy validate`로 확인한 뒤 다시 읽어 들입니다. 같은 서버에 다른 사이트가 있으면 파일을 덮어쓰지 않습니다.
+8. 방화벽에서 80과 443 포트를 엽니다. iptables를 쓰면 REJECT 규칙보다 앞 번호로 넣습니다.
+9. 도메인 DNS A 레코드를 새 서버 공인 IP로 바꾸고, 네이버 커머스 API센터의 허용 IP에 새 서버 공인 IP를 추가합니다.
 
 ---
 
